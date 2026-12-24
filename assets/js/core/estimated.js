@@ -38,11 +38,12 @@ export function buildPlan(i           )       {
     const withheldByNow = Math.round((withholding * (k + 1)) / 4); // withholding is treated as paid evenly
     const target = noEstimatesNeeded ? 0 : Math.max(0, cumulativeRequired[k]  - withheldByNow);
     const paidThis = paid[k] ?? 0;
-    const federal = Math.max(0, target - paidSoFar - paidThis);
+    const closed = i.asOf != null && d.due < i.asOf && k < dates.length - 1;
+    const federal = closed ? 0 : Math.max(0, target - paidSoFar - paidThis);
     paidSoFar += paidThis + federal; // assume you pay what we suggest
     return {
       quarter: d.quarter, due: d.due, covers: d.covers, required: cumulativeRequired[k] , federal,
-      state: Math.round(stateOwed / 4), paid: paidThis,
+      state: Math.round(stateOwed / 4), paid: paidThis, closed,
     };
   });
   const fedOwed = Math.max(0, tax - withholding);

@@ -18,6 +18,10 @@ const syncAi = () => (aiWrap.hidden = !aiBox.checked);
 aiBox.addEventListener('change', syncAi);
 syncAi();
 let last              = null;
+const today = ()         => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 function run()       {
   const year = Number($id                   ('q-year').value);
   const status = $id                   ('q-status').value                ;
@@ -36,13 +40,14 @@ function run()       {
     year, status, grossReceipts: gross, businessExpenses: expenses, w2Wages: w2,
     withholding: readMoney('q-wh') , priorYearTax: readMoney('q-ptax', true), priorYearAGI: readMoney('q-pagi', true),
     paid: [1, 2, 3, 4].map((k) => readMoney(`q-paid${k}`) ), qbi: $id                  ('q-qbi').checked,
-    state: sel.value, stateWithholding: readMoney('q-swh') , annualized,
+    state: sel.value, stateWithholding: readMoney('q-swh') , annualized, asOf: today(),
   });
   last = p;
+  const missed = p.installments.some((i) => i.closed) && !p.noEstimatesNeeded;
   const f = p.federal;
   const st = p.state;
   const rows = p.installments.map((i) => `<tr><td>Q${i.quarter}<small>${esc(i.covers)}</small></td><td>${prettyDate(i.due)}</td>
-    <td>${money(i.federal)}${i.paid ? `<small>already paid ${money(i.paid)}</small>` : ''}</td><td>${st && st.available && !st.noIncomeTax ? money(i.state) : '—'}</td></tr>`).join('');
+    <td>${i.closed ? 'date passed' : money(i.federal)}${i.paid ? `<small>already paid ${money(i.paid)}</small>` : ''}</td><td>${st && st.available && !st.noIncomeTax ? money(i.state) : '—'}</td></tr>`).join('');
   const stateLine = !st ? '' : !st.available
     ? `<p class="warn"><strong>${esc(st.name)}: coming soon.</strong> ${esc(st.notes)} The federal numbers above are complete.</p>`
     : st.noIncomeTax ? `<p class="note">${esc(st.name)}: ${esc(st.notes)}</p>`
@@ -58,6 +63,7 @@ function run()       {
   </div>
   ${p.noEstimatesNeeded ? '<p class="ok"><strong>No federal estimated payments required:</strong> your tax after withholding is under $1,000, or withholding already covers the safe-harbor amount.</p>' : ''}
   <table class="tbl"><thead><tr><th>Installment</th><th>Due</th><th>Federal (1040-ES)</th><th>State</th></tr></thead><tbody>${rows}</tbody></table>
+  ${missed ? '<p class="note">Due dates that have passed are closed. Anything you did not enter under "Payments already made this year" is added to the next federal payment. State amounts are a plain quarter of the yearly estimate.</p>' : ''}
   ${aiNote}${stateLine}
   <details><summary>Show the math</summary><table class="tbl small"><tbody>
     <tr><td>Net profit</td><td>${money(p.netProfit)}</td></tr>
@@ -74,17 +80,17 @@ function run()       {
   $id('ics').addEventListener('click', () => {
     if (!last) return;
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    const ics = buildIcs(last.installments.map((i) => ({
+    const ics = buildIcs(last.installments.filter((i) => !i.closed).map((i) => ({
       date: i.due,
       title: `Q${i.quarter} ${last .federal.year} estimated tax: ${money(i.federal)}${i.state ? ` + state ${money(i.state)}` : ''}`,
-      description: `Federal: pay at https://www.irs.gov/payments (Direct Pay / EFTPS). Estimate only - not tax advice. Recalculate: ${location.href}`,
+      description: `Federal: pay at https://www.irs.gov/payments (Direct Pay or IRS Online Account). Estimate only - not tax advice. Recalculate: ${location.href}`,
     })), stamp, location.hostname || 'taxtools.local');
     download(`estimated-tax-${last.federal.year}.ics`, ics, 'text/calendar');
   });
   $id('copy').addEventListener('click', (e) => {
     if (!last) return;
     const lines = [`Estimated tax plan ${last.federal.year} (estimate, not tax advice)`, `Set aside ${last.setAsidePctOfDeposit}% of each deposit`,
-      ...last.installments.map((i) => `Q${i.quarter} due ${prettyDate(i.due)}: federal ${money(i.federal)}${i.state ? `, state ${money(i.state)}` : ''}`)];
+      ...last.installments.filter((i) => !i.closed).map((i) => `Q${i.quarter} due ${prettyDate(i.due)}: federal ${money(i.federal)}${i.state ? `, state ${money(i.state)}` : ''}`)];
     void copyText(lines.join('\n'), e.currentTarget               );
   });
 }
