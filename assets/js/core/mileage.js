@@ -6,6 +6,7 @@ export const MILEAGE_RATES                               = {
     { from: '2026-01-01', to: '2026-06-30', business: 72.5, medical: 20.5, charity: 14, source: 'Notice 2026-10' },
     { from: '2026-07-01', to: '2026-12-31', business: 76, medical: 23.5, charity: 14, source: 'Announcement 2026-11' },
   ],
+  2027: [{ from: '2027-01-01', to: '2027-12-31', business: 76.5, medical: 22.5, charity: 14, source: 'Notice 2027-2' }],
 };
 export function rateFor(date         , purpose         )                                        {
   const y = Number(date.slice(0, 4));
